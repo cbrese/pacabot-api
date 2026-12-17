@@ -31,7 +31,7 @@ jobs:
           echo "::add-mask::$auth"
           git -c http.extraheader="$auth" clone --depth 1 "https://github.com/${CORE_REPO}.git" ../core
       - run: pip install -e ../core pytest pyyaml openapi-spec-validator
-      - run: python -m pytest -q tests
+      - run: python -m pytest -q --tb=line tests  # public logs: no tracebacks of the private server's code
   drift:
     needs: check
     if: failure() && github.event_name == 'schedule'
