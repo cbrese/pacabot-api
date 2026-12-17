@@ -1,0 +1,645 @@
+openapi: 3.1.0
+info:
+  title: Pacabot server API
+  version: 1.0.0
+  summary: What a Pacabot server answers, so the Pacabot apps can use it.
+  description: |
+    The part of a Pacabot server's JSON API that the Pacabot apps (iPhone, iPad, Mac, widgets) use. Any server
+    that answers these the same way works with the apps as a custom server, whatever it runs on.
+
+    See compatible-server.md (next to this file) for sign-in, headers, freshness and caching, and the order
+    rules every server must enforce.
+
+    Conventions:
+    - Keys are snake_case. Times are ISO 8601 strings with an offset unless a field says `ts` (Unix seconds).
+    - Money is in US dollars as numbers; percentages are percent (5.2 means 5.2%), not fractions, unless named
+      otherwise.
+    - Errors answer `{"error": "<a sentence for the person>"}` with a 4xx/5xx status.
+    - An account the caller can't see answers 404, never 403, so its existence isn't revealed.
+    - Fields marked optional may be left out by older or smaller servers; the apps cope.
+    - Tiers: `x-tier: required` is what the apps need to show accounts at all; `control` lets the owner change
+      things from the app. The apps also use a few extras not specified here (such as market comparison lines and
+      trade details); a server that answers them with 404 is fine, and the apps hide those features.
+servers:
+  - url: https://{host}
+    variables:
+      host:
+        default: pacabot.example.com
+security:
+  - bearer: []
+tags:
+  - name: pairing
+  - name: accounts
+  - name: account
+  - name: control
+paths:
+  /api/pair/claim:
+    post:
+      tags: [pairing]
+      x-tier: required
+      summary: Trade a one-time pairing code for this device's own token
+      description: |
+        The app scans `pacabot://pair?c=<code>&u=<https base url>[&u=...]` (a QR code or link the server shows to a
+        signed-in person), then posts the code to each address in turn until one answers. No sign-in needed. A
+        used or expired code answers 403 (wait about a second before answering, to slow guessing).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: {type: string}
+                name: {type: string, description: "The device's name, e.g. iPhone, shown in the device list"}
+      responses:
+        "200":
+          description: "The device's token. Send it as `Authorization: Bearer <token>` from now on."
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user, token]
+                properties:
+                  user: {type: string}
+                  token: {type: string}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/whoami:
+    get:
+      tags: [accounts]
+      x-tier: required
+      summary: Who the token belongs to; also how the app checks a server is a Pacabot server
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user, server, version]
+                properties:
+                  user: {type: string}
+                  server: {type: string, const: pacabot}
+                  version: {type: integer, const: 1}
+                  engine: {type: string, description: "This engine's name (optional)"}
+                  is_admin: {type: boolean}
+        "401": {$ref: "#/components/responses/Error"}
+  /api/accounts:
+    get:
+      tags: [accounts]
+      x-tier: required
+      summary: Every account the caller owns or views
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accounts]
+                properties:
+                  accounts:
+                    type: array
+                    items: {$ref: "#/components/schemas/AccountHead"}
+  /api/widget:
+    get:
+      tags: [accounts]
+      x-tier: required
+      summary: Everything the home-screen widgets show, every account in one call
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accounts, total]
+                properties:
+                  accounts:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name, paper, mode]
+                      properties:
+                        id: {type: string}
+                        name: {type: string}
+                        paper: {type: boolean}
+                        mode: {$ref: "#/components/schemas/TradingMode"}
+                        strategy_title: {type: [string, "null"]}
+                        equity: {type: number}
+                        day_change: {type: number}
+                        day_change_pct: {type: number}
+                        cash: {type: number}
+                        spark: {type: array, items: {type: number}, description: "Today's values, downsampled"}
+                        holdings:
+                          type: array
+                          description: Up to 4 biggest positions
+                          items:
+                            type: object
+                            required: [symbol, value, pl_pct]
+                            properties:
+                              symbol: {type: string}
+                              value: {type: number}
+                              pl_pct: {type: number}
+                        status: {type: [string, "null"], description: "One line on what the bot is up to"}
+                        error: {type: string}
+                  total:
+                    type: object
+                    required: [equity, day_change, day_change_pct]
+                    properties:
+                      equity: {type: number}
+                      day_change: {type: number}
+                      day_change_pct: {type: number}
+                  as_of: {type: string, format: date-time}
+  /api/strategies:
+    get:
+      tags: [control]
+      x-tier: control
+      summary: Every strategy this server has, with its settings schema
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [strategies]
+                properties:
+                  setting_groups: {type: array, items: {$ref: "#/components/schemas/SettingGroup"}}
+                  strategies:
+                    type: array
+                    items:
+                      allOf:
+                        - {$ref: "#/components/schemas/StrategyInfo"}
+                        - type: object
+                          properties:
+                            asset_class: {type: string, examples: [us_equity, crypto]}
+                            preset: {type: object, additionalProperties: true, description: "Starting settings"}
+                            settings: {type: array, items: {$ref: "#/components/schemas/SettingSchema"}}
+  /api/a/{id}:
+    parameters: [{$ref: "#/components/parameters/AccountId"}]
+    get:
+      tags: [account]
+      x-tier: required
+      summary: The whole account in one (slow) answer
+      description: |
+        Summary, plan, highlights, orders and details together. The app asks for the parts below first and
+        falls back to this only when a part answers 404, so a small server may answer only this.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: "#/components/schemas/AccountHead"}
+                  - {$ref: "#/components/schemas/DetailsPart"}
+                  - type: object
+                    properties:
+                      plan: {oneOf: [{$ref: "#/components/schemas/Plan"}, {type: "null"}]}
+                      highlights: {type: array, items: {$ref: "#/components/schemas/Highlight"}}
+                      orders: {type: array, items: {$ref: "#/components/schemas/Order"}}
+                      errors: {type: array, items: {type: string}, description: "Parts that failed; [] when none"}
+                    required: [errors]
+        "404": {$ref: "#/components/responses/Error"}
+  /api/a/{id}/summary:
+    parameters: [{$ref: "#/components/parameters/AccountId"}]
+    get:
+      tags: [account]
+      x-tier: required
+      summary: "The top of the account: the first thing the app loads"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: "#/components/schemas/AccountHead"}
+                  - {$ref: "#/components/schemas/Freshness"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/a/{id}/orders:
+    parameters: [{$ref: "#/components/parameters/AccountId"}]
+    get:
+      tags: [account]
+      x-tier: required
+      summary: The last 7 days of orders, newest first, with reasons and each sell's result
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: "#/components/schemas/Freshness"}
+                  - type: object
+                    required: [orders]
+                    properties:
+                      orders: {type: array, items: {$ref: "#/components/schemas/Order"}}
+  /api/a/{id}/plan:
+    parameters: [{$ref: "#/components/parameters/AccountId"}]
+    get:
+      tags: [account]
+      x-tier: required
+      summary: The strategy's plan and highlights, from the last dry run (never computed while the app waits)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: "#/components/schemas/Freshness"}
+                  - type: object
+                    properties:
+                      refreshing: {type: boolean, description: "A newer plan is being made: show this one as updating, ask again"}
+                      plan: {oneOf: [{$ref: "#/components/schemas/Plan"}, {type: "null"}]}
+                      highlights:
+                        oneOf: [{type: array, items: {$ref: "#/components/schemas/Highlight"}}, {type: "null"}]
+  /api/a/{id}/details:
+    parameters: [{$ref: "#/components/parameters/AccountId"}]
+    get:
+      tags: [account]
+      x-tier: required
+      summary: Settings (with schema), notes, watchlist, the last run's output and the next run
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DetailsPart"}
+  /api/a/{id}/history:
+    parameters:
+      - {$ref: "#/components/parameters/AccountId"}
+      - name: range
+        in: query
+        schema: {type: string, enum: [1D, 1W, 1M, 3M], default: 1D}
+    get:
+      tags: [account]
+      x-tier: required
+      summary: The value chart
+      description: |
+        For 1D on a stock account during or after today's session, `start` is the last close (so the change
+        matches the account's "today") and can differ from the first point (the open). Otherwise `start` is the
+        first point. The last point should equal the summary's equity.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [range, points, start, end, change, change_pct]
+                properties:
+                  range: {type: string}
+                  points:
+                    type: array
+                    items:
+                      type: object
+                      required: [ts, equity]
+                      properties:
+                        ts: {type: number, description: Unix seconds}
+                        equity: {type: number}
+                  start: {type: number}
+                  end: {type: number}
+                  change: {type: number}
+                  change_pct: {type: number}
+                  mismatch: {type: [string, "null"], description: "Set when the broker's history disagrees with the live value"}
+        "400": {$ref: "#/components/responses/Error"}
+  /api/a/{id}/settings:
+    parameters: [{$ref: "#/components/parameters/AccountId"}]
+    post:
+      tags: [control]
+      x-tier: control
+      summary: Change settings (owner only), including TRADING_MODE and STRATEGY
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [values]
+              properties:
+                values: {type: object, additionalProperties: true, description: "Setting name -> new value"}
+                reason: {type: string, description: "Kept in the account's notes"}
+                apply_preset:
+                  type: boolean
+                  description: With a STRATEGY change, also apply the new strategy's starting settings under `values`
+      responses:
+        "200":
+          description: What changed, and anything refused or adjusted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [changes, warnings]
+                properties:
+                  changes: {$ref: "#/components/schemas/Changes"}
+                  warnings: {type: array, items: {type: string}}
+  /api/a/{id}/notes:
+    parameters: [{$ref: "#/components/parameters/AccountId"}]
+    post:
+      tags: [control]
+      x-tier: control
+      summary: Add a comment to the account's notes (owner or viewer)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: {type: string, maxLength: 4000}
+      responses:
+        "200": {$ref: "#/components/responses/OK"}
+        "400": {$ref: "#/components/responses/Error"}
+  /api/a/{id}/name:
+    parameters: [{$ref: "#/components/parameters/AccountId"}]
+    post:
+      tags: [control]
+      x-tier: control
+      summary: Rename the account on this server (owner only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: {type: string, maxLength: 60}
+      responses:
+        "200":
+          description: Renamed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: {type: string}
+                  name: {type: string}
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      description: The token from /api/pair/claim
+  parameters:
+    AccountId:
+      name: id
+      in: path
+      required: true
+      schema: {type: string}
+  requestBodies:
+    Empty:
+      required: true
+      content:
+        application/json:
+          schema: {type: object}
+  responses:
+    OK:
+      description: Done
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              ok: {type: boolean, const: true}
+    Error:
+      description: Refused or failed
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error: {type: string}
+  schemas:
+    TradingMode:
+      type: string
+      enum: [active, exits_only, paused]
+      description: "active: buys and sells. exits_only: no new buys. paused: no orders at all"
+    Freshness:
+      type: object
+      properties:
+        rev:
+          type: [string, "null"]
+          description: |
+            A short token of the account's state that changes with any fill, deposit or fee (not price ticks).
+            A part is fresh only when its rev equals the summary's.
+        as_of: {type: [string, "null"], format: date-time, description: "null before the first plan is made"}
+    Snapshot:
+      type: object
+      required: [number, status, equity, cash, invested, day_change, day_change_pct, market_open, next_open, next_close]
+      properties:
+        number: {type: string, description: The broker's account number}
+        status: {type: string}
+        equity: {type: number}
+        cash: {type: number, description: Negative when borrowing on margin}
+        invested: {type: number}
+        day_change: {type: number}
+        day_change_pct: {type: number}
+        market_open: {type: boolean}
+        next_open: {type: string, format: date-time}
+        next_close: {type: string, format: date-time}
+    Provider:
+      type: object
+      required: [id, title, trade, paper, live, available, modes, summary]
+      properties:
+        id: {type: string, examples: [alpaca]}
+        title: {type: string}
+        trade: {type: boolean}
+        paper: {type: boolean}
+        live: {type: boolean}
+        available: {type: boolean}
+        modes: {type: array, items: {type: string}}
+        summary: {type: string}
+    AccountHead:
+      type: object
+      required: [id, name, paper, mode, role, owner]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        paper: {type: boolean}
+        mode: {$ref: "#/components/schemas/TradingMode"}
+        role: {type: string, enum: [owner, viewer]}
+        owner: {type: string}
+        strategy: {type: string}
+        strategy_title: {type: [string, "null"]}
+        provider: {$ref: "#/components/schemas/Provider"}
+        snapshot: {$ref: "#/components/schemas/Snapshot"}
+        error: {type: string, description: "Why there's no snapshot"}
+        broker_notice: {type: string, description: "The broker is down; the snapshot is its last known values"}
+    StrategyInfo:
+      type: object
+      required: [value, title, summary]
+      properties:
+        value: {type: string}
+        title: {type: string}
+        summary: {type: string}
+    SettingGroup:
+      type: object
+      required: [id, title]
+      properties:
+        id: {type: string}
+        title: {type: string}
+    Setting:
+      type: object
+      required: [name, label, value, description, type]
+      properties:
+        name: {type: string, examples: [TRADING_MODE, STRATEGY, TRADING_BUDGET]}
+        label: {type: string}
+        value: {description: "string, number, bool, list or null"}
+        description: {type: string}
+        type: {type: string, description: "The value's type", examples: [str, int, float, bool, list]}
+        min: {type: [number, "null"]}
+        max: {type: [number, "null"]}
+        ceiling: {type: [number, "null"], description: "A hard limit the owner can't raise past"}
+        strategies: {type: [array, "null"], items: {type: string}, description: "Applies to these; null = all"}
+        choices:
+          type: [array, "null"]
+          items:
+            type: object
+            required: [value, title]
+            properties:
+              value: {type: string}
+              title: {type: string}
+        locked: {type: boolean, description: "Set by the server's admin: the app hides it"}
+        group: {type: [string, "null"], description: A SettingGroup id}
+        help: {type: [string, "null"]}
+        sentence: {type: [string, "null"], description: "One line with {value} or {number} for the app to fill in"}
+    SettingSchema:
+      type: object
+      description: A setting as a strategy declares it (no account, so no value)
+      required: [name, label, type, default, description]
+      properties:
+        name: {type: string}
+        label: {type: string}
+        type: {type: string, examples: [str, int, float, bool, list]}
+        default: {description: "The default value"}
+        min: {type: [number, "null"]}
+        max: {type: [number, "null"]}
+        capped_by_account: {type: boolean, description: "account.env may set a ceiling"}
+        description: {type: string}
+        group: {type: [string, "null"]}
+        help: {type: [string, "null"]}
+        choices: {type: [array, "null"], items: {type: string}}
+    Changes:
+      type: object
+      additionalProperties: {type: array, minItems: 2, maxItems: 2}
+      description: "Setting name -> [old, new]"
+    Note:
+      type: object
+      required: [user, type, time]
+      properties:
+        user: {type: string}
+        type: {type: string, examples: [comment, settings]}
+        text: {type: [string, "null"]}
+        time: {type: string, format: date-time}
+        changes: {oneOf: [{$ref: "#/components/schemas/Changes"}, {type: "null"}]}
+    DetailsPart:
+      type: object
+      required: [settings, notes, watchlist, last_run]
+      properties:
+        as_of: {type: string, format: date-time}
+        settings: {type: array, items: {$ref: "#/components/schemas/Setting"}}
+        setting_groups: {type: array, items: {$ref: "#/components/schemas/SettingGroup"}}
+        modes: {type: array, items: {$ref: "#/components/schemas/TradingMode"}}
+        strategies: {type: array, items: {$ref: "#/components/schemas/StrategyInfo"}}
+        notes: {type: array, items: {$ref: "#/components/schemas/Note"}}
+        watchlist: {type: array, items: {type: string}}
+        last_run: {type: string, description: "The last run's output, plain text"}
+        last_run_at: {type: [string, "null"], format: date-time}
+        next_run:
+          type: [object, "null"]
+          description: null while paused
+          required: [due_at]
+          properties:
+            due_at: {type: string, format: date-time}
+            market_hours: {type: boolean}
+            after_open_min: {type: integer}
+            every_sec: {type: integer}
+    Highlight:
+      type: object
+      required: [kind, title, detail, tone]
+      properties:
+        kind: {type: string, examples: [next, market, best, worst, fills, margin]}
+        title: {type: string}
+        detail: {type: string}
+        tone: {type: string, examples: [up, down, neutral, warn]}
+    Plan:
+      type: object
+      required: [summary, rows]
+      properties:
+        summary:
+          type: object
+          required: [invested, free_for_entries, free_incl_reserve, target, tranche, max_position]
+          properties:
+            invested: {type: number}
+            free_for_entries: {type: number}
+            free_incl_reserve: {type: number}
+            target: {type: number}
+            tranche: {type: number}
+            max_position: {type: number}
+            reserve: {type: [number, "null"]}
+            tranches: {type: [integer, "null"]}
+            strategy_title: {type: [string, "null"]}
+            strategy_summary: {type: [string, "null"]}
+            switch:
+              type: [object, "null"]
+              description: A gradual strategy switch in progress
+              required: [from, day, days, leftovers]
+              properties:
+                from: {type: string}
+                from_title: {type: string}
+                since: {type: string}
+                day: {type: integer}
+                days: {type: integer}
+                leftovers: {type: integer}
+        rows:
+          type: array
+          items:
+            type: object
+            required: [symbol, on_watchlist, action, detail]
+            properties:
+              symbol: {type: string, description: "Stocks as-is, crypto as BTC/USD, options as OCC codes"}
+              on_watchlist: {type: boolean}
+              action: {type: string, description: "hold and skip mean no order; anything else is one, e.g. buy, sell"}
+              detail: {type: string}
+              price: {type: [number, "null"]}
+              signal: {type: [string, "null"]}
+              signal_dir: {type: [string, "null"], examples: [up, down]}
+              held_value: {type: [number, "null"]}
+              avg_cost: {type: [number, "null"]}
+              qty: {type: [number, "null"], description: "Negative when short"}
+              pl: {type: [number, "null"]}
+              pl_pct: {type: [number, "null"]}
+              tranche: {type: [string, "null"]}
+              status: {type: [string, "null"]}
+              owner: {type: [string, "null"], description: "Who manages the position when it isn't the strategy"}
+              name: {type: [string, "null"], description: "Full name, e.g. Meta Platforms"}
+              spark: {type: [array, "null"], items: {type: number}, description: "Recent closes, oldest first"}
+              sma_short: {type: [number, "null"]}
+              sma_long: {type: [number, "null"]}
+              gap_pct: {type: [number, "null"]}
+              trend: {type: [string, "null"], enum: [up, down, flat, null]}
+    Order:
+      type: object
+      required: [id, symbol, side, status]
+      properties:
+        id: {type: string}
+        symbol: {type: string}
+        side: {type: string, enum: [buy, sell]}
+        status: {type: string, description: "The broker's status, e.g. filled, canceled, new"}
+        notional: {type: [number, "null"]}
+        qty: {type: [number, "null"]}
+        filled_avg_price: {type: [number, "null"]}
+        time: {type: [string, "null"], format: date-time}
+        kind: {type: [string, "null"], examples: [entry, exit, stop, trim, dip]}
+        reason: {type: [string, "null"], description: "Why the bot placed it; null for orders it didn't place"}
+        pl: {type: [number, "null"], description: "Sells: profit or loss in dollars"}
+        pl_pct: {type: [number, "null"]}
+        held: {type: [string, "null"], description: "Sells: how long it was held, e.g. 5h 14m"}
+        reason_missing: {type: boolean, description: "This server has no record of placing it"}
