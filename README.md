@@ -1,9 +1,8 @@
 # Pacabot server API
 
-Pacabot is an independent, self-hosted trading bot, with apps for iPhone, iPad and Mac (in beta). Its server
-isn't public yet. It works with accounts at Alpaca, mostly paper (simulated) ones, using each person's own API
-keys. The apps talk to a Pacabot server over the JSON API described here, so others can
-build servers that work with them.
+Pacabot is an independent, self-hosted trading bot, with apps for iPhone, iPad and Mac (in beta). It works with
+accounts at Alpaca, mostly paper (simulated) ones, using each person's own API keys. The apps talk to a Pacabot
+server over the JSON API described here, so others can build servers that work with them.
 
 ## Not affiliated with Alpaca
 
