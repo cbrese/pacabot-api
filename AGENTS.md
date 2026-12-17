@@ -7,7 +7,7 @@ extensions.
 ```
 openapi.yaml           the spec (OpenAPI 3.1); every operation has x-tier: required or control
 compatible-server.md   what the spec can't say: pairing, headers, freshness, order rules
-tests/                 checks the spec against the reference server (pacabot-core, installed alongside)
+tests/                 checks the spec against the reference server (pacabot-core, private for now, installed alongside)
 ```
 
 ## Commands

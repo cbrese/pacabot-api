@@ -1,19 +1,21 @@
 openapi: 3.1.0
 info:
   title: Pacabot server API
-  version: 1.0.0
+  version: 1.0.1
+  license: {name: Apache 2.0, identifier: Apache-2.0}
   summary: What a Pacabot server answers, so the Pacabot apps can use it.
   description: |
     The part of a Pacabot server's JSON API that the Pacabot apps (iPhone, iPad, Mac, widgets) use. Any server
     that answers these the same way works with the apps as a custom server, whatever it runs on.
 
     See compatible-server.md (next to this file) for sign-in, headers, freshness and caching, and the order
-    rules every server must enforce.
+    rules a server that places orders must enforce.
 
     Conventions:
     - Keys are snake_case. Times are ISO 8601 strings with an offset unless a field says `ts` (Unix seconds).
     - Money is in US dollars as numbers; percentages are percent (5.2 means 5.2%), not fractions, unless named
       otherwise.
+    - `whoami.version` is the API's major version (1 for every 1.x spec).
     - Errors answer `{"error": "<a sentence for the person>"}` with a 4xx/5xx status.
     - An account the caller can't see answers 404, never 403, so its existence isn't revealed.
     - Fields marked optional may be left out by older or smaller servers; the apps cope.

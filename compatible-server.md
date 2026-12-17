@@ -8,8 +8,8 @@ places any order.
 
 | Tier | Endpoints | Without them |
 |---|---|---|
-| required | `POST /api/pair/claim`, `GET /api/whoami`, `/api/accounts`, `/api/widget`, `/api/a/{id}` or its parts (`summary`, `orders`, `plan`, `details`), `/history` | The app can't connect or show accounts |
-| control | `POST /api/a/{id}/settings`, `/notes`, `/name`, `GET /api/strategies` | Read only: the owner can't change anything |
+| required | `POST /api/pair/claim`, `GET /api/whoami`, `/api/accounts`, `/api/widget`, `/api/a/{id}` or its parts (`summary`, `orders`, `plan`, `details`), `/api/a/{id}/history` | The app can't connect or show accounts |
+| control | `POST /api/a/{id}/settings`, `/api/a/{id}/notes`, `/api/a/{id}/name`, `GET /api/strategies` | Read only: the owner can't change anything |
 
 The apps also ask for a few extras that aren't specified yet (market comparison lines, trade and symbol details,
 approvals). Answer those with 404 and the apps hide the feature.
@@ -17,7 +17,7 @@ approvals). Answer those with 404 and the apps hide the feature.
 The parts (`/summary`, `/orders`, `/plan`, `/details`) load an account progressively. A server may answer only
 `GET /api/a/{id}` with everything; the app falls back to it when a part answers 404.
 
-Anything else the reference server answers is not part of this spec and may change without notice.
+Anything else Pacabot's own server answers is not part of this spec and may change without notice.
 
 ## Signing in
 
@@ -58,8 +58,8 @@ The apps can change settings, pause and resume trading, and switch strategies, s
 hold every order to these rules at the moment it submits it, whatever asked for it:
 
 1. **Trading mode.** `paused` places nothing; `exits_only` places no buys.
-2. **Paper first.** Live accounts are refused unless the server and the account are both explicitly set up for
-   live trading, with the live account number confirmed in the account's own config.
+2. **Paper first.** Orders on live (real-money) accounts are refused unless the server and the account are both
+   explicitly set up for live trading, with the live account number confirmed in the account's own config.
 3. **Size.** Buys are dollar amounts no bigger than the account's maximum order size.
 4. **Budget.** Buys fit the account's budget less its cash reserve, and never exceed real cash. Margin, if
    offered at all, is for paper accounts only and opt in.
@@ -70,5 +70,8 @@ hold every order to these rules at the moment it submits it, whatever asked for 
    never been used at the broker, so a retry after a crash finds the earlier order instead of placing another.
 8. **One engine per account.** Two engines must never trade the same account at once (a lease or lock).
 
-The safest design keeps a single function as the only path to the broker's order endpoint, with these checks
-inside it.
+A simple way to hold to these is a single function as the only path to the broker's order endpoint, with these
+checks inside it.
+
+These rules limit mistakes; they don't make trading safe or profitable. Whoever runs a server is responsible for
+the orders it places. The spec is provided as is (see [LICENSE](LICENSE)).
