@@ -26,6 +26,6 @@ python3 -m venv .venv && .venv/bin/pip install -e ../pacabot-core pytest pyyaml 
   until they're stable.
 - **Lenient by design.** The apps decode leniently: say which fields may be missing or null rather than
   requiring everything the reference server happens to send.
-- The nightly check runs these tests against core's latest code. When it fails, it opens an issue labelled
-  `drift`; fix the spec (or core) and close it.
+- These tests also run in core's CI on every core PR. A core change to an endpoint here comes with a PR here on a
+  branch of the same name: each side's check uses the other's same-named branch when it exists, else main.
 - Every change is a PR, squash merged.

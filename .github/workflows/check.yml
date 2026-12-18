@@ -1,13 +1,11 @@
-# Checks the spec against the reference server: on every change here, and nightly against its latest code.
-# A failed nightly run opens (or comments on) an issue labelled "drift".
+# Checks the spec against the reference server on every change here. Core's CI runs the same tests on every core PR.
+# A PR here checks against core's branch of the same name when there is one (a paired change), else core's main.
 # Needs the variable CORE_REPO (owner/name) and the secret CORE_READ_TOKEN (read-only Contents on that repo).
 name: check
 on:
   push:
     branches: [main]
   pull_request:
-  schedule:
-    - cron: "0 10 * * *"
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,34 +21,17 @@ jobs:
         env:
           TOKEN: ${{ secrets.CORE_READ_TOKEN }}
           CORE_REPO: ${{ vars.CORE_REPO }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
         run: |
           if [ -z "$TOKEN" ] || [ -z "$CORE_REPO" ]; then
             echo "::error::Set the CORE_REPO variable and CORE_READ_TOKEN secret"; exit 1
           fi
           auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
           echo "::add-mask::$auth"
-          git -c http.extraheader="$auth" clone --depth 1 "https://github.com/${CORE_REPO}.git" ../core
+          url="https://github.com/${CORE_REPO}.git"
+          ref=main
+          if git -c http.extraheader="$auth" ls-remote --exit-code --heads "$url" "$BRANCH" >/dev/null; then ref="$BRANCH"; fi
+          echo "Core branch: $ref"
+          git -c http.extraheader="$auth" clone --depth 1 --branch "$ref" "$url" ../core
       - run: pip install -e ../core pytest pyyaml openapi-spec-validator
       - run: python -m pytest -q --tb=line tests  # public logs: no tracebacks of the private server's code
-  drift:
-    needs: check
-    if: failure() && github.event_name == 'schedule'
-    runs-on: ubuntu-latest
-    permissions:
-      issues: write
-    steps:
-      - name: Open or update the drift issue
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          gh label create drift --repo "$GITHUB_REPOSITORY" --color d93f0b \
-            --description "The spec no longer matches the reference server" 2>/dev/null || true
-          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --label drift --state open --json number --jq '.[0].number')
-          if [ -n "$open" ]; then
-            gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "Still failing: $RUN"
-          else
-            gh issue create --repo "$GITHUB_REPOSITORY" --label drift \
-              --title "The spec no longer matches the reference server" \
-              --body "Last night's check failed: $RUN. Update openapi.yaml (and bump info.version), or fix the server."
-          fi
