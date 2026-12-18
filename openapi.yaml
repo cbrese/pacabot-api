@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pacabot server API
-  version: 1.1.0
+  version: 1.2.0
   license: {name: Apache 2.0, identifier: Apache-2.0}
   summary: What a Pacabot server answers, so the Pacabot apps can use it.
   description: |
@@ -646,3 +646,13 @@ components:
         pl_pct: {type: [number, "null"]}
         held: {type: [string, "null"], description: "Sells: how long it was held, e.g. 5h 14m"}
         reason_missing: {type: boolean, description: "This server has no record of placing it"}
+        limit_price: {type: [number, "null"], description: "A limit order's price (per share; null for market orders and spread legs)"}
+        spread:
+          type: [object, "null"]
+          description: "A leg of a multi-leg order (an option spread): its parent, so the legs show as one order"
+          properties:
+            id: {type: string}
+            status: {type: string, description: "The parent's status (the legs fill together)"}
+            net: {type: [number, "null"], description: "Net limit per share: above 0 a debit paid, below 0 a credit taken"}
+            qty: {type: [number, "null"], description: "Spreads (each is the legs' ratio of contracts)"}
+            submitted: {type: [string, "null"], format: date-time}
