@@ -65,7 +65,13 @@ hold every order to these rules at the moment it submits it, whatever asked for 
    offered at all, is for paper accounts only and opt in.
 5. **Daily spend.** Buys today, counted from the broker's own order list so a restart can't reset it, plus this
    one stay within the daily limit.
-6. **No shorting.** Sells never exceed what's held.
+6. **No shorting.** Sells never exceed what's held, with three covered exceptions for options. An option spread:
+   a contract sold only in the same order as one bought of the same underlier, expiry and kind, so the most it
+   can lose is what it cost (that counts against the budget and daily spend). A covered call: a call sold
+   against 100 shares held per contract, which can't then be sold until the call is bought back. A cash-secured
+   put: a put sold with its strike x 100 per contract kept in cash (out of the cash budget) until it's bought
+   back. No order may leave a sold contract uncovered, counting orders not filled yet and contracts or shares
+   that open orders are already selling.
 7. **Idempotency.** Every order has a deterministic client order id (e.g. `entry-AMZN-20261211-t2`) that has
    never been used at the broker, so a retry after a crash finds the earlier order instead of placing another.
 8. **One engine per account.** Two engines must never trade the same account at once (a lease or lock).

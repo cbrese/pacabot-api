@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pacabot server API
-  version: 1.0.1
+  version: 1.1.0
   license: {name: Apache 2.0, identifier: Apache-2.0}
   summary: What a Pacabot server answers, so the Pacabot apps can use it.
   description: |
@@ -176,7 +176,7 @@ paths:
                         - {$ref: "#/components/schemas/StrategyInfo"}
                         - type: object
                           properties:
-                            asset_class: {type: string, examples: [us_equity, crypto]}
+                            asset_class: {type: string, examples: [us_equity, crypto, us_option], description: "What the strategy trades: us_option for option strategies (spreads)"}
                             preset: {type: object, additionalProperties: true, description: "Starting settings"}
                             settings: {type: array, items: {$ref: "#/components/schemas/SettingSchema"}}
   /api/a/{id}:
@@ -227,6 +227,7 @@ paths:
       tags: [account]
       x-tier: required
       summary: The last 7 days of orders, newest first, with reasons and each sell's result
+      description: A multi-leg option order (a spread) is listed as its legs, each with its own contract and side.
       responses:
         "200":
           description: OK
