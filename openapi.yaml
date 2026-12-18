@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pacabot server API
-  version: 1.2.0
+  version: 1.3.0
   license: {name: Apache 2.0, identifier: Apache-2.0}
   summary: What a Pacabot server answers, so the Pacabot apps can use it.
   description: |
@@ -628,6 +628,7 @@ components:
               sma_long: {type: [number, "null"]}
               gap_pct: {type: [number, "null"]}
               trend: {type: [string, "null"], enum: [up, down, flat, null]}
+              asset: {type: [string, "null"], description: "What the row holds when its symbol doesn't say, e.g. call spread or put spread (options on that stock)"}
     Order:
       type: object
       required: [id, symbol, side, status]
