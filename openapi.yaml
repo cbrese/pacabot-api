@@ -628,7 +628,7 @@ components:
               sma_long: {type: [number, "null"]}
               gap_pct: {type: [number, "null"]}
               trend: {type: [string, "null"], enum: [up, down, flat, null]}
-              asset: {type: [string, "null"], description: "What the row holds when its symbol doesn't say, e.g. call spread or put spread (options on that stock)"}
+              asset: {type: [string, "null"], description: "What the row holds beyond plain shares: etf or leveraged etf for a fund, call spread or put spread for options on that stock; absent for stocks"}
     Order:
       type: object
       required: [id, symbol, side, status]
@@ -647,6 +647,7 @@ components:
         pl_pct: {type: [number, "null"]}
         held: {type: [string, "null"], description: "Sells: how long it was held, e.g. 5h 14m"}
         reason_missing: {type: boolean, description: "This server has no record of placing it"}
+        asset: {type: [string, "null"], description: "etf or leveraged etf for a fund's order; absent otherwise"}
         limit_price: {type: [number, "null"], description: "A limit order's price (per share; null for market orders and spread legs)"}
         spread:
           type: [object, "null"]
