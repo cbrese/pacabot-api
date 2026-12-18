@@ -23,10 +23,10 @@ accounts are the default.
 
 ## How it's kept true
 
-The spec is checked against Pacabot's own server (not public yet) on every change here and once a day: every
-path must be a route there with the same methods, and its answers for a test paper account, with the broker
-faked out, must validate against the spec. [tests/](tests/) shows what is covered; the tests need that server's
-code, so they can't be run from this repo alone yet.
+The spec is checked against Pacabot's own server (not public yet) on every change here and on every change to
+that server: every path must be a route there with the same methods, and its answers for a test paper account,
+with the broker faked out, must validate against the spec. [tests/](tests/) shows what is covered; the tests need
+that server's code, so they can't be run from this repo alone yet.
 
 ## Versioning
 
