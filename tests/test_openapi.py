@@ -5,6 +5,7 @@ import json
 import os
 import re
 import shutil
+from datetime import datetime, timezone
 
 import pytest
 import yaml
@@ -48,12 +49,34 @@ def client(monkeypatch):
     monkeypatch.setattr(web, "equity_history", lambda acct, rng: {
         "range": rng, "points": [{"ts": 1766000000, "equity": 99.0}, {"ts": 1766003600, "equity": 100.0}],
         "start": 99.0, "end": 100.0, "change": 1.0, "change_pct": 1.01, "mismatch": None})
-    monkeypatch.setattr(web, "recent_orders", lambda acct: [])
+    monkeypatch.setattr(web, "recent_orders", lambda acct: _orders())
     monkeypatch.setattr(web, "recent_plan", lambda acct: None)
     monkeypatch.setattr(web.Account, "trading_client", lambda self: Trading())
     web.app.config["TESTING"] = True
     yield web.app.test_client()
     shutil.rmtree(d, ignore_errors=True)
+
+
+def _orders():
+    """A plain limit order and an option spread (a multi-leg order), flattened into legs the way core lists them."""
+    from types import SimpleNamespace
+
+    from alpaca.trading.enums import OrderClass, OrderSide, OrderStatus
+
+    from pacabot_core import options
+    when = datetime(2026, 12, 18, 17, 13, tzinfo=timezone.utc)
+
+    def order(id, symbol, side, **kw):
+        base = dict(id=id, symbol=symbol, side=side, status=OrderStatus.NEW, notional=None, qty=1,
+                    filled_avg_price=None, filled_at=None, submitted_at=when, created_at=when,
+                    client_order_id=f"x-{id}", limit_price=None, order_class=OrderClass.SIMPLE, legs=None)
+        return SimpleNamespace(**{**base, **kw})
+
+    legs = [order("l1", "SHOP260108C00162500", OrderSide.BUY, qty=11),
+            order("l2", "SHOP260108C00170000", OrderSide.SELL, qty=11)]
+    spread = order("p1", None, None, qty=11, limit_price=4.45, legs=legs, order_class=OrderClass.MLEG,
+                   client_order_id="spread-open-SHOP-20261218")
+    return options.flatten([spread, order("s1", "AAPL", OrderSide.BUY, qty=3, limit_price=190.5)])
 
 
 def test_the_spec_is_valid_openapi(spec):
