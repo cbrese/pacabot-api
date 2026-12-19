@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pacabot server API
-  version: 1.3.5
+  version: 1.3.6
   license: {name: Apache 2.0, identifier: Apache-2.0}
   summary: What a Pacabot server answers, so the Pacabot apps can use it.
   description: |
@@ -22,8 +22,8 @@ info:
     - Tiers: `x-tier: required` is what the apps need to show accounts at all; `control` lets the owner change
       things from the app. The apps also use a few extras not specified here (such as market comparison lines,
       trade details and outside accounts, /api/outside, with match keys that let each device file a statement's
-      accounts the same way, a link that joins an account moved to a new number into one history, and statements that cover several
-      months); a server
+      accounts the same way, a link that joins an account moved to a new number into one history, statements that cover several
+      months, and unvested stock awards shown beside an account); a server
       that answers them with 404 is fine, and the apps hide those features.
 servers:
   - url: https://{host}
