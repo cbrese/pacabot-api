@@ -623,6 +623,7 @@ components:
               qty: {type: [number, "null"], description: "Negative when short"}
               pl: {type: [number, "null"]}
               pl_pct: {type: [number, "null"]}
+              estimated: {type: [boolean, "null"], description: "True when price, held_value and pl are estimates because some of the row's options have no firm quote; absent otherwise"}
               tranche: {type: [string, "null"]}
               status: {type: [string, "null"]}
               owner: {type: [string, "null"], description: "Who manages the position when it isn't the strategy"}
