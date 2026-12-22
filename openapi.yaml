@@ -144,7 +144,7 @@ paths:
                             type: object
                             required: [symbol, value, pl_pct]
                             properties:
-                              symbol: {type: string}
+                              symbol: {type: string, description: "A symbol, or a held spread's name (its legs count as one)"}
                               value: {type: number}
                               pl_pct: {type: number}
                         status: {type: [string, "null"], description: "One line on what the bot is up to"}
