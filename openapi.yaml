@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pacabot server API
-  version: 1.3.7
+  version: 1.4.0
   license: {name: Apache 2.0, identifier: Apache-2.0}
   summary: What a Pacabot server answers, so the Pacabot apps can use it.
   description: |
@@ -144,7 +144,7 @@ paths:
                             type: object
                             required: [symbol, value, pl_pct]
                             properties:
-                              symbol: {type: string}
+                              symbol: {type: string, description: "A symbol, or a held spread's name (its legs count as one)"}
                               value: {type: number}
                               pl_pct: {type: number}
                         status: {type: [string, "null"], description: "One line on what the bot is up to"}
@@ -442,9 +442,10 @@ components:
       properties:
         number: {type: string, description: The broker's account number}
         status: {type: string}
-        equity: {type: number}
+        equity: {type: number, description: "The account's value; option spreads at the middle of their quotes"}
         cash: {type: number, description: Negative when borrowing on margin}
-        invested: {type: number}
+        invested: {type: number, description: "$ in positions; with option spreads, $ at risk: stocks at their value, options at what they cost and spreads at the most they can lose"}
+        broker_equity: {type: [number, "null"], description: "The broker's own value, when equity differs because the account holds option spreads (the broker prices each leg at its worst side); null or absent otherwise"}
         day_change: {type: number}
         day_change_pct: {type: number}
         market_open: {type: boolean}
@@ -622,6 +623,7 @@ components:
               qty: {type: [number, "null"], description: "Negative when short"}
               pl: {type: [number, "null"]}
               pl_pct: {type: [number, "null"]}
+              estimated: {type: [boolean, "null"], description: "True when price, held_value and pl are estimates because some of the row's options have no firm quote; absent otherwise"}
               tranche: {type: [string, "null"]}
               status: {type: [string, "null"]}
               owner: {type: [string, "null"], description: "Who manages the position when it isn't the strategy"}
@@ -631,7 +633,7 @@ components:
               sma_long: {type: [number, "null"]}
               gap_pct: {type: [number, "null"]}
               trend: {type: [string, "null"], enum: [up, down, flat, null]}
-              asset: {type: [string, "null"], description: "What the row holds: stock, etf or leveraged etf, or call spread / put spread for options on that stock; absent when unknown"}
+              asset: {type: [string, "null"], description: "What the row holds: stock, etf or leveraged etf, or call spread / put spread / iron condor for options on that stock; absent when unknown"}
     Order:
       type: object
       required: [id, symbol, side, status]

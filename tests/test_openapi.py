@@ -20,7 +20,7 @@ SPEC_PATH = os.path.join(os.path.dirname(__file__), "..", "openapi.yaml")
 GUIDE_PATH = os.path.join(os.path.dirname(__file__), "..", "compatible-server.md")
 LOCAL = {"REMOTE_ADDR": "127.0.0.1"}
 ACCOUNT = "t-spec"
-SNAP = {"number": "PA000", "status": "ACTIVE", "equity": 100.0, "cash": 50.0, "invested": 50.0, "day_change": 1.0,
+SNAP = {"number": "PA000", "status": "ACTIVE", "equity": 100.0, "cash": 50.0, "invested": 50.0, "broker_equity": 98.0, "day_change": 1.0,
         "day_change_pct": 1.0, "market_open": False, "next_open": "2026-12-18T09:30:00-05:00",
         "next_close": "2026-12-18T16:00:00-05:00"}
 
