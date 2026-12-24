@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pacabot server API
-  version: 1.4.0
+  version: 1.5.0
   license: {name: Apache 2.0, identifier: Apache-2.0}
   summary: What a Pacabot server answers, so the Pacabot apps can use it.
   description: |
@@ -312,6 +312,25 @@ paths:
                   change: {type: number}
                   change_pct: {type: number}
                   mismatch: {type: [string, "null"], description: "Set when the broker's history disagrees with the live value"}
+                  parts:
+                    type: array
+                    description: >-
+                      A strategy made of parts (Mix): each part's gain % over the range, worked out from its fills and
+                      past prices, for a line per part. Missing for other strategies.
+                    items:
+                      type: object
+                      required: [key, title, points]
+                      properties:
+                        key: {type: string}
+                        title: {type: string}
+                        points:
+                          type: array
+                          items:
+                            type: object
+                            required: [ts]
+                            properties:
+                              ts: {type: number, description: Unix seconds}
+                              gain_pct: {type: [number, "null"], description: "Gain since the split last changed, as a % of the part's budget"}
         "400": {$ref: "#/components/responses/Error"}
   /api/a/{id}/settings:
     parameters: [{$ref: "#/components/parameters/AccountId"}]
@@ -594,6 +613,24 @@ components:
             tranches: {type: [integer, "null"]}
             strategy_title: {type: [string, "null"]}
             strategy_summary: {type: [string, "null"]}
+            parts:
+              type: [array, "null"]
+              description: >-
+                A strategy made of parts (Mix: several strategies, each with a % of the budget): one entry per part,
+                to compare them. "none" is holdings no part owns any more, being sold.
+              items:
+                type: object
+                required: [key, title, invested, holdings]
+                properties:
+                  key: {type: string}
+                  title: {type: string}
+                  share_pct: {type: [number, "null"]}
+                  budget: {type: [number, "null"]}
+                  invested: {type: number}
+                  holdings: {type: integer}
+                  symbols: {type: [array, "null"], items: {type: string}}
+                  gain: {type: [number, "null"], description: "Held value plus sales, less buys, so far"}
+                  gain_pct: {type: [number, "null"], description: "gain as a % of the part's budget"}
             switch:
               type: [object, "null"]
               description: A gradual strategy switch in progress
