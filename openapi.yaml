@@ -315,8 +315,8 @@ paths:
                   parts:
                     type: array
                     description: >-
-                      A strategy made of parts (Mix): each part's gain % over the range, recorded on the engine's
-                      passes, for a line per part. Missing for other strategies.
+                      A strategy made of parts (Mix): each part's gain % over the range, worked out from its fills and
+                      past prices, for a line per part. Missing for other strategies.
                     items:
                       type: object
                       required: [key, title, points]
