@@ -312,6 +312,25 @@ paths:
                   change: {type: number}
                   change_pct: {type: number}
                   mismatch: {type: [string, "null"], description: "Set when the broker's history disagrees with the live value"}
+                  parts:
+                    type: array
+                    description: >-
+                      A strategy made of parts (Mix): each part's gain % over the range, recorded on the engine's
+                      passes, for a line per part. Missing for other strategies.
+                    items:
+                      type: object
+                      required: [key, title, points]
+                      properties:
+                        key: {type: string}
+                        title: {type: string}
+                        points:
+                          type: array
+                          items:
+                            type: object
+                            required: [ts]
+                            properties:
+                              ts: {type: number, description: Unix seconds}
+                              gain_pct: {type: [number, "null"], description: "Gain since the split last changed, as a % of the part's budget"}
         "400": {$ref: "#/components/responses/Error"}
   /api/a/{id}/settings:
     parameters: [{$ref: "#/components/parameters/AccountId"}]
