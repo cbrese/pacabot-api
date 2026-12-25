@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pacabot server API
-  version: 1.5.0
+  version: 1.6.0
   license: {name: Apache 2.0, identifier: Apache-2.0}
   summary: What a Pacabot server answers, so the Pacabot apps can use it.
   description: |
@@ -107,6 +107,7 @@ paths:
                   accounts:
                     type: array
                     items: {$ref: "#/components/schemas/AccountHead"}
+                  pinned: {$ref: "#/components/schemas/Pinned"}
   /api/widget:
     get:
       tags: [accounts]
@@ -157,6 +158,46 @@ paths:
                       day_change: {type: number}
                       day_change_pct: {type: number}
                   as_of: {type: string, format: date-time}
+                  pinned: {$ref: "#/components/schemas/Pinned"}
+  /api/pins:
+    get:
+      tags: [control]
+      x-tier: control
+      summary: The accounts the caller pinned to the top of their list, in order
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [pinned]
+                properties:
+                  pinned: {$ref: "#/components/schemas/Pinned"}
+    post:
+      tags: [control]
+      x-tier: control
+      summary: Replaces the caller's pinned accounts (the whole ordered list)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pinned]
+              properties:
+                pinned: {type: array, items: {type: string}, description: "Account ids, first on top"}
+      responses:
+        "200":
+          description: What was saved (ids the caller can't see are dropped, each id once)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [pinned]
+                properties:
+                  pinned: {$ref: "#/components/schemas/Pinned"}
+        "400": {$ref: "#/components/responses/Error"}
   /api/strategies:
     get:
       tags: [control]
@@ -442,6 +483,12 @@ components:
             properties:
               error: {type: string}
   schemas:
+    Pinned:
+      type: array
+      items: {type: string}
+      description: >-
+        Account ids the caller pinned, first on top; apps list these first and the rest by name. Kept per person on
+        the server. Missing on servers without pins.
     TradingMode:
       type: string
       enum: [active, exits_only, paused]
