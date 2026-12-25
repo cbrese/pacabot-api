@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pacabot server API
-  version: 1.6.0
+  version: 1.7.0
   license: {name: Apache 2.0, identifier: Apache-2.0}
   summary: What a Pacabot server answers, so the Pacabot apps can use it.
   description: |
@@ -552,6 +552,7 @@ components:
         value: {type: string}
         title: {type: string}
         summary: {type: string}
+        mixable: {type: boolean, description: "Can be one of the strategies in a Mix (MIX setting); missing on older servers"}
     SettingGroup:
       type: object
       required: [id, title]
